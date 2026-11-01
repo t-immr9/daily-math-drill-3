@@ -23,7 +23,7 @@ ok('保存名が daily-mathA-progress(1年・2年生版と別)', run('STORAGE') 
 ok('スタンプの記録の形 {completed:true,score}', /P\.days\[key\]=\{completed:true,score\}/.test(script));
 
 // ---- 2. 問題データ ----
-const Q = run('Q.map(q=>({id:q.id,t:q.t,q:q.q,i:q.i,m:q.m,a:q.a,f:q.f,k:q.k,fig:q.fig}))');
+const Q = run('Q.map(q=>({id:q.id,t:q.t,q:q.q,i:q.i,m:q.m,a:q.a,f:q.f,k:q.k,fig:q.fig,ch:q.ch}))');
 const ids = new Set(); let dup = 0; Q.forEach(q => { if (ids.has(q.id)) dup++; ids.add(q.id); });
 ok('問題IDに重複がない', dup === 0);
 ok('問題IDは英数字・記号のみ', Q.every(q => /^[\x20-\x7e]+$/.test(q.id)));
@@ -97,12 +97,26 @@ for (const q of Q) {
         exp = q.q.startsWith('(') ? 2 : q.q.endsWith('辺の数') ? v + f - 2 : q.q.endsWith('面の数') ? 2 - v + e : 2 + e - f;
         ok('オイラーの多面体定理: ' + tag, close(exp, val(a)));
       }
+    } else if (q.t === 'I') {
+      // 教科書の手順(正しい順のキーワード)。答えの順に選択肢を並べると、この順になっているか
+      const steps = { '点Pを通り，直線ℓに垂直な直線の作図': ['点Pを中心', '2点A，B', '直線PQ'], '線分ABの垂直二等分線の作図': ['2点A，B', '交点をP，Q', '直線PQ'],
+        '∠AOBの二等分線の作図': ['点Oを中心', '2点P，Q', '半直線OR'], '点Pを通り，直線ℓに平行な直線の作図': ['直線ℓ上に点A', '2点P，B', '直線PC'],
+        '円Oの外部の点Pから円Oへの接線の作図': ['中点M', '点Mを中心', '直線PA，PB'], '線分ABを1：2に内分する点Cの作図': ['半直線AXを引く', '等間隔に3点', '平行な直線'],
+        '△ABCの外接円の作図': ['垂直二等分線を引く', '交点をO', '点Oを中心'] }[q.q];
+      const seq = [...a].map(k => q.ch['アイウエ'.indexOf(k)]);
+      ok('作図の手順: ' + tag, steps && seq.length === q.ch.length && new Set(a).size === a.length && seq.every((s, j) => s && s.includes(steps[j])), seq.join(' / '));
+    } else if (q.t === 'J') {
+      const right = { '△ABCの外心(外接円の中心)は，どの3本の線の交点か': '各辺の垂直二等分線', '△ABCの内心(内接円の中心)は，どの3本の線の交点か': '各角の二等分線',
+        '△ABCの重心は，どの3本の線の交点か': '各頂点と対辺の中点を結ぶ線分', '2点A，Bから等しい距離にある点の集まり': '線分ABの垂直二等分線',
+        '∠AOBの2辺OA，OBから等しい距離にある点の集まり': '∠AOBの二等分線', '線分ABの中点を作図するときに使う線': '線分ABの垂直二等分線',
+        '円Oの外部の点Pから接線を作図するとき，∠PAO＝90°になる理由': '半円の弧に対する円周角は90°' }[q.q];
+      ok('作図の4択: ' + tag, q.ch.length === 4 && a.length === 1 && q.ch['アイウエ'.indexOf(a)] === right);
     } else ok('検算のない単元: ' + tag, false);
   } catch (e) { ok('チェック中にエラー: ' + tag, false, e.message); }
 }
 // 図: 指定した図がすべて描ける(オイラーの多面体定理の問題以外はすべて図あり)
 for (const q of Q) {
-  if (!q.fig) { ok('図がある: ' + q.q, q.t === 'H' && q.i.startsWith('へこみ')); continue; }
+  if (!q.fig) { ok('図がある: ' + q.q, (q.t === 'H' && q.i.startsWith('へこみ')) || q.t === 'I' || q.t === 'J'); continue; }
   let s = ''; try { s = run(`FIG[${JSON.stringify(q.fig[0])}](...${JSON.stringify(q.fig.slice(1))})`); } catch (e) { s = e.message; }
   ok('図が描ける: ' + q.q, /^<svg[\s\S]*<\/svg>$/.test(s) && !/NaN|undefined/.test(s), s.slice(0, 60));
 }
@@ -141,6 +155,13 @@ ok('不等式の向きを変えても正解(8＜d)', ans(byQ('半径5と3の2つ
 ok('逆向きの連続不等式も正解(8＞d＞2)', ans(byQ('半径5と3の2つの円が2点で交わるとき，d の値の範囲'), '8＞d＞2') === true);
 ok('まちがい: 範囲の端の数', ans(byQ('半径5と3の2つの円が2点で交わるとき，d の値の範囲'), '3＜d＜8') === false);
 ok('まちがい: 等号付き', ans(byQ('半径5と3の2つの円が2点で交わるとき，d の値の範囲'), '2≦d≦8') === false);
+ok('並べかえ: 正しい順なら正解', ans(byQ('線分ABの垂直二等分線の作図'), 'ウアイ') === true);
+ok('まちがい: 並べかえの順が違う(同じ記号でも不正解)', ans(byQ('線分ABの垂直二等分線の作図'), 'アウイ') === false);
+ok('まちがい: 並べかえで記号が足りない', ans(byQ('線分ABの垂直二等分線の作図'), 'ウア') === false);
+ok('まちがい: 4択で別の記号', ans(byQ('△ABCの重心は，どの3本の線の交点か'), 'ア') === false);
+ok('まちがい: 4択で2つ入力', ans(byQ('△ABCの重心は，どの3本の線の交点か'), 'アエ') === false);
+const choiceIds = Q.filter(q => q.t === 'I' || q.t === 'J'); ok('作図の問題に選択肢がある', choiceIds.every(q => Array.isArray(q.ch) && q.ch.length >= 3));
+ok('作図以外の問題には選択肢がない', Q.filter(q => q.t !== 'I' && q.t !== 'J').every(q => !q.ch));
 ok('まちがい: 3√2 と √32 は別', ans(byQ('PA＝3，PB＝6 のとき，PT'), '√32') === false);
 
 // ---- 6. キー配置: 1〜9は3×3、その下が − 0 ⌫ ----
